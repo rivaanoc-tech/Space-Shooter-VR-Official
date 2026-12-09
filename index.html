@@ -29,7 +29,7 @@ const V=THREE.Vector3,Q=THREE.Quaternion,D=Math.PI/180,AD=THREE.AdditiveBlending
 const rnd=(a,b)=>a+Math.random()*(b-a),up=new V(0,1,0);
 const rdir=()=>{const u=Math.random()*2-1,t=Math.random()*6.283,s=Math.sqrt(1-u*u);return new V(s*Math.cos(t),u,s*Math.sin(t))};
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
-let PR=Math.min(devicePixelRatio,1);renderer.setPixelRatio(PR);renderer.autoClear=false;renderer.setClearColor(0x01020a);
+let PR=.75;renderer.setPixelRatio(PR);renderer.autoClear=false;renderer.setClearColor(0x01020a);
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x02040f,.0014);
 const head=new THREE.Object3D();scene.add(head);
@@ -44,7 +44,9 @@ const spr=(tex,col,sc)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:
 for(let i=0;i<n;i++){const d=rdir().multiplyScalar(1500);p.set([d.x,d.y,d.z],i*3);const k=rnd(.4,1),w=Math.random();c.set([k*(.8+.2*w),k*.9,k*(1-.3*w)],i*3)}
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
 scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2.2,sizeAttenuation:false,vertexColors:true,fog:false})))}
-[['120,60,255',-.8,.3,-.5],['40,160,255',.7,-.2,-.7],['255,60,160',.2,.5,.9],['60,255,200',-.6,-.4,.7],['160,80,255',.9,.4,.2],['255,140,60',-.2,-.6,-.8]].forEach(([c,x,y,z])=>{const s=spr(glowTex(c),0xffffff,1300);s.material.opacity=.3;s.position.set(x,y,z).multiplyScalar(1000);scene.add(s)});
+const nbc=document.createElement('canvas');nbc.width=1024;nbc.height=512;const nbx=nbc.getContext('2d');
+[['120,60,255',-.8,.3,-.5],['40,160,255',.7,-.2,-.7],['255,60,160',.2,.5,.9],['60,255,200',-.6,-.4,.7],['160,80,255',.9,.4,.2],['255,140,60',-.2,-.6,-.8]].forEach(([c,x,y,z])=>{const lon=Math.atan2(z,x),lat=Math.asin(y/Math.hypot(x,y,z)),px=(lon/6.283+.5)*1024,py=(.5-lat/3.1416)*512,g=nbx.createRadialGradient(px,py,0,px,py,190);g.addColorStop(0,'rgba('+c+',.5)');g.addColorStop(1,'rgba('+c+',0)');nbx.fillStyle=g;nbx.fillRect(px-190,py-190,380,380)});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1400,32,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(nbc),side:THREE.BackSide,depthWrite:false,fog:false}));sky.renderOrder=-2;scene.add(sky);
 const sunDir=new V(.5,.35,-.8).normalize();
 const sun=spr(glowTex('255,210,120'),0xffffff,520);sun.position.copy(sunDir).multiplyScalar(1100);scene.add(sun);
 const sun2=spr(gW,0xfff2cc,140);sun2.position.copy(sun.position);scene.add(sun2);
@@ -108,7 +110,7 @@ const ents=[],bolts=[],ebolts=[],debris=[],rings=[];
 function msg(a,b,dur){const c=ms.ctx;c.clearRect(0,0,512,160);c.textAlign='center';c.fillStyle='#2de2ff';c.shadowColor='#2de2ff';c.shadowBlur=14;c.font='bold 50px system-ui,sans-serif';c.fillText(a,256,70);c.font='24px system-ui,sans-serif';c.fillStyle='#fff';c.shadowBlur=0;c.fillText(b||'',256,115);ms.tex.needsUpdate=true;msgT=dur}
 function drawStats(){const c=st.ctx;c.clearRect(0,0,512,128);c.fillStyle='rgba(4,14,28,.6)';c.fillRect(0,0,512,128);c.strokeStyle='#2de2ff';c.lineWidth=2;c.strokeRect(1,1,510,126);
 c.textAlign='left';c.fillStyle='#9fdcff';c.font='bold 18px system-ui,sans-serif';c.fillText('SHIELD',16,26);c.fillStyle='#123';c.fillRect(16,34,260,18);const s=Math.max(0,shield)/100;c.fillStyle=s>.5?'#2de2ff':s>.25?'#ffc02d':'#ff3355';c.fillRect(16,34,260*s,18);
-c.fillStyle='#fff';c.font='bold 28px system-ui,sans-serif';c.fillText('SCORE '+score,16,88);c.font='18px system-ui,sans-serif';c.fillText('WAVE '+wave+'   BEST '+hi,16,115);
+c.fillStyle='#fff';c.font='bold 28px system-ui,sans-serif';c.fillText('SCORE '+score,16,88);c.font='18px system-ui,sans-serif';c.fillText('WAVE '+wave+'   BEST '+hi+'  '+fps+'fps',16,115);
 const cx=430,cy=64,R=52;c.strokeStyle='#2de2ff';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,R,0,6.283);c.stroke();c.beginPath();c.arc(cx,cy,R/2,0,6.283);c.stroke();c.fillStyle='#2de2ff';c.fillRect(cx-1,cy-R,2,12);
 const inv=head.quaternion.clone().invert();for(const e of ents){const l=e.m.position.clone().applyQuaternion(inv),b=Math.atan2(l.x,-l.z),r=R*Math.min(1,l.length()/170);c.fillStyle=e.type=='ship'?'#ff3355':'#aaa';c.fillRect(cx+Math.sin(b)*r-2,cy-Math.cos(b)*r-2,4,4)}
 st.tex.needsUpdate=true}
@@ -119,7 +121,7 @@ if(kind=='rock'){const r=rnd(4,8);m=new THREE.Mesh(rockGeo[Math.floor(Math.rando
 else{const boss=kind=='boss',s=boss?2.6:1;m=makeShip(s);m.position.copy(pos);e={m,type:'ship',boss,vel:new V(),r:3*s,hp:boss?22:3,shootT:rnd(1.5,3.5),dir:Math.random()<.5?1:-1,ph:rnd(0,6),ex:0}}
 scene.add(m);ents.push(e)}
 function splitRock(e){const r=e.r*.62;for(let i=0;i<2;i++){const m=new THREE.Mesh(rockGeo[Math.floor(Math.random()*3)],rockMat);m.scale.setScalar(r);m.position.copy(e.m.position).addScaledVector(rdir(),e.r*.5);scene.add(m);ents.push({m,type:'rock',r,hp:Math.ceil(r/2),vel:e.vel.clone().addScaledVector(rdir(),14),spin:rdir().multiplyScalar(rnd(.5,1.8))})}}
-function explode(p,sc){burst(p,Math.floor(110*sc),30*sc,0xff8833,1.3);burst(p,Math.floor(40*sc),55*sc,0xffffcc,.5);
+function explode(p,sc){burst(p,Math.floor(70*sc),30*sc,0xff8833,1.3);burst(p,Math.floor(40*sc),55*sc,0xffffcc,.5);
 flash.position.copy(p);flash.intensity=Math.min(3.5,sc*1.6);
 const rm=new THREE.MeshBasicMaterial({color:0xffcc88,transparent:true,side:THREE.DoubleSide,blending:AD,depthWrite:false,fog:false}),ring=new THREE.Mesh(ringGeo,rm);ring.position.copy(p);ring.lookAt(0,0,0);scene.add(ring);rings.push({m:ring,t:0,sc});
 for(let i=0;i<Math.ceil(5*sc);i++){const m=new THREE.Mesh(debGeo,rockMat);m.position.copy(p);m.scale.setScalar(rnd(.6,1.6)*sc);scene.add(m);debris.push({m,vel:rdir().multiplyScalar(rnd(8,28)*sc),spin:rdir().multiplyScalar(5),life:rnd(1.5,3),max:3})}
@@ -141,13 +143,14 @@ const sens=document.getElementById('sens');
 function onDev(e){if(e.alpha==null||e.beta==null)return;dev=e;if(!gyro){gyro=true;sens.textContent='Motion sensors: OK ✓';sens.style.color='#5f5'}if(a0==null&&state!='menu')a0=e.alpha}
 addEventListener('deviceorientation',onDev);addEventListener('deviceorientationabsolute',onDev);
 setTimeout(()=>{if(!gyro){sens.textContent='⚠ No motion sensor data. Open this link directly in Chrome (not inside the Claude app) and allow Motion sensors in Chrome’s site settings. Until then, drag your finger to look around.';sens.style.color='#fb4'}},1500);
-function orient(){if(gyro&&dev){const o=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D;ge.set(dev.beta*D,((dev.alpha-(a0??dev.alpha))*D),-dev.gamma*D,'YXZ');gq.setFromEuler(ge);gq.multiply(q1);gq.multiply(q0.setFromAxisAngle(zz,-o));head.quaternion.copy(gq)}else{ge.set(pitch,yaw,0,'YXZ');head.quaternion.setFromEuler(ge)}}
+function orient(){if(gyro&&dev){const o=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D;ge.set(dev.beta*D,((dev.alpha-(a0??dev.alpha))*D),-dev.gamma*D,'YXZ');gq.setFromEuler(ge);gq.multiply(q1);gq.multiply(q0.setFromAxisAngle(zz,-o));head.quaternion.slerp(gq,1-Math.exp(-50*sdt))}else{ge.set(pitch,yaw,0,'YXZ');head.quaternion.setFromEuler(ge)}}
 addEventListener('pointermove',e=>{if(e.buttons&&!gyro){yaw-=e.movementX*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.005))}});
 addEventListener('pointerdown',e=>{if(e.target.tagName=='BUTTON')return;if(state=='over'&&overT>1.5)reset();else if(state=='play'&&dev)a0=dev.alpha});
 
 /* ---------- main update ---------- */
 const tv=new V();
-function update(dt){t+=dt;orient();listener();
+let sdt=.016;
+function update(dt){t+=dt;sdt=dt;orient();listener();
 shake*=Math.exp(-5*dt);head.position.set(rnd(-1,1)*shake*.12,rnd(-1,1)*shake*.12,0);
 flash.intensity*=Math.exp(-9*dt);dmgF*=Math.exp(-3*dt);dmg.material.opacity=dmgF;
 planet.rotation.y+=dt*.01;dust.rotation.y+=dt*.02;dust.rotation.x+=dt*.007;
@@ -199,8 +202,8 @@ renderer.setViewport(0,0,w/2,h);renderer.setScissor(0,0,w/2,h);renderer.render(s
 renderer.setViewport(w/2,0,w/2,h);renderer.setScissor(w/2,0,w/2,h);renderer.render(scene,camR)}
 else{camC.aspect=w/h;camC.updateProjectionMatrix();renderer.render(scene,camC)}}
 let last=performance.now();
-let fa=0,fc=0;
-function loop(n){requestAnimationFrame(loop);const raw=(n-last)/1000,dt=Math.min(.05,raw);last=n;fa+=raw;if(++fc==45){const av=fa/45;fa=fc=0;if(av>.022&&PR>.55){PR-=.1;renderer.setPixelRatio(PR);resize()}}update(dt);render()}
+let fa=0,fc=0,fps=0;
+function loop(n){requestAnimationFrame(loop);const raw=(n-last)/1000,dt=Math.min(.05,raw);last=n;fa+=raw;if(++fc==45){const av=fa/45;fps=Math.round(1/av);fa=fc=0;if(av>.022&&PR>.55){PR-=.1;renderer.setPixelRatio(PR);resize()}}update(dt);render()}
 function resize(){renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 async function start(isVR){vr=isVR;initAudio();if(AC.state=='suspended')AC.resume();
 try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
@@ -210,5 +213,6 @@ try{navigator.wakeLock&&navigator.wakeLock.request('screen')}catch(e){}
 document.getElementById('ov').style.display='none';if(dev)a0=dev.alpha;reset()}
 {const b1=document.getElementById('b1'),b2=document.getElementById('b2');b1.disabled=b2.disabled=false;b1.textContent='START: VR HEADSET'}
 document.getElementById('b1').onclick=()=>start(true);document.getElementById('b2').onclick=()=>start(false);
+{const d=[makeShip(1),new THREE.Mesh(rockGeo[0],rockMat),new THREE.Mesh(boltGeo,boltMat),new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({transparent:true,side:THREE.DoubleSide,blending:AD,depthWrite:false,fog:false}))];d.forEach(o=>scene.add(o));renderer.compile(scene,camC);d.forEach(o=>scene.remove(o))}
 requestAnimationFrame(loop);
 </script></body></html>
